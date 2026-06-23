@@ -15,6 +15,9 @@ import {
   BookingSuccessPage,
   BookingFailurePage,
   BookingPendingPage,
+  RenterDashboardPage,
+  OwnerDashboardPage,
+  AdminDashboardPage,
 } from './pages'
 
 export default function App() {
@@ -50,7 +53,7 @@ export default function App() {
       {/* Renter dashboard */}
       <Route element={<ProtectedRoute allowedRoles={['renter']} />}>
         <Route element={<DashboardLayout />}>
-          <Route path="/renter/dashboard" element={<div>Renter Dashboard</div>} />
+          <Route path="/renter/dashboard" element={<RenterDashboardPage />} />
           <Route path="/renter/bookings" element={<div>My Bookings</div>} />
           <Route path="/renter/wishlist" element={<div>Wishlist</div>} />
           <Route path="/renter/reviews" element={<div>My Reviews</div>} />
@@ -60,7 +63,7 @@ export default function App() {
       {/* Owner dashboard */}
       <Route element={<ProtectedRoute allowedRoles={['owner']} />}>
         <Route element={<DashboardLayout />}>
-          <Route path="/owner/dashboard" element={<div>Owner Dashboard</div>} />
+          <Route path="/owner/dashboard" element={<OwnerDashboardPage />} />
           <Route path="/owner/listings" element={<div>My Listings</div>} />
           <Route path="/owner/listings/new" element={<CreateListingPage />} />
           <Route path="/owner/listings/:id/edit" element={<EditListingPage />} />
@@ -72,7 +75,7 @@ export default function App() {
       {/* Admin dashboard */}
       <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
         <Route element={<DashboardLayout />}>
-          <Route path="/admin/dashboard" element={<div>Admin Dashboard</div>} />
+          <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
           <Route path="/admin/users" element={<div>Manage Users</div>} />
           <Route path="/admin/bookings" element={<div>Manage Bookings</div>} />
         </Route>
