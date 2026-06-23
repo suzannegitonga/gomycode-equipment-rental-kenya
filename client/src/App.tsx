@@ -11,6 +11,10 @@ import {
   ListingDetailsPage,
   CreateListingPage,
   EditListingPage,
+  CheckoutPage,
+  BookingSuccessPage,
+  BookingFailurePage,
+  BookingPendingPage,
 } from './pages'
 
 export default function App() {
@@ -37,10 +41,10 @@ export default function App() {
       {/* Protected routes - any authenticated user */}
       <Route element={<ProtectedRoute />}>
         <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/checkout/:bookingId" element={<div>Checkout Page</div>} />
-        <Route path="/booking/success" element={<div>Booking Success</div>} />
-        <Route path="/booking/failed" element={<div>Booking Failed</div>} />
-        <Route path="/booking/pending" element={<div>Booking Pending</div>} />
+        <Route path="/checkout/:bookingId" element={<CheckoutPage />} />
+        <Route path="/booking/success" element={<BookingSuccessPage />} />
+        <Route path="/booking/failed" element={<BookingFailurePage />} />
+        <Route path="/booking/pending" element={<BookingPendingPage />} />
       </Route>
 
       {/* Renter dashboard */}
