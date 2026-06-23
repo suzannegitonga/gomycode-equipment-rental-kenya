@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { MapPin, Star, Heart } from 'lucide-react'
 import type { IEquipment } from '../types'
+import { useWishlistStore } from '../store/wishlistStore'
 import Badge from './Badge'
 
 interface ListingCardProps {
@@ -16,6 +17,9 @@ const conditionColor = {
 } as const
 
 export default function ListingCard({ equipment }: ListingCardProps) {
+  const { toggleItem, isInWishlist } = useWishlistStore()
+  const liked = isInWishlist(equipment._id)
+
   return (
     <Link to={`/listings/${equipment._id}`}>
       <div className="group overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm transition-shadow hover:shadow-md">
@@ -29,10 +33,15 @@ export default function ListingCard({ equipment }: ListingCardProps) {
             onClick={(e) => {
               e.preventDefault()
               e.stopPropagation()
+              toggleItem(equipment)
             }}
-            className="absolute right-2 top-2 rounded-full bg-white/80 p-1.5 text-gray-600 hover:bg-white hover:text-red-500"
+            className={`absolute right-2 top-2 rounded-full p-1.5 transition-colors ${
+              liked
+                ? 'bg-red-50 text-red-500'
+                : 'bg-white/80 text-gray-600 hover:bg-white hover:text-red-500'
+            }`}
           >
-            <Heart className="h-4 w-4" />
+            <Heart className={`h-4 w-4 ${liked ? 'fill-current' : ''}`} />
           </button>
           {!equipment.isAvailable && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/40">

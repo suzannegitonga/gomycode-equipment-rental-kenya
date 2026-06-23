@@ -18,6 +18,9 @@ import {
   RenterDashboardPage,
   OwnerDashboardPage,
   AdminDashboardPage,
+  WishlistPage,
+  ChatPage,
+  MyReviewsPage,
 } from './pages'
 
 export default function App() {
@@ -48,6 +51,7 @@ export default function App() {
         <Route path="/booking/success" element={<BookingSuccessPage />} />
         <Route path="/booking/failed" element={<BookingFailurePage />} />
         <Route path="/booking/pending" element={<BookingPendingPage />} />
+        <Route path="/chat" element={<ChatPage />} />
       </Route>
 
       {/* Renter dashboard */}
@@ -55,8 +59,8 @@ export default function App() {
         <Route element={<DashboardLayout />}>
           <Route path="/renter/dashboard" element={<RenterDashboardPage />} />
           <Route path="/renter/bookings" element={<div>My Bookings</div>} />
-          <Route path="/renter/wishlist" element={<div>Wishlist</div>} />
-          <Route path="/renter/reviews" element={<div>My Reviews</div>} />
+          <Route path="/renter/wishlist" element={<WishlistPage />} />
+          <Route path="/renter/reviews" element={<MyReviewsPage />} />
         </Route>
       </Route>
 
@@ -68,7 +72,7 @@ export default function App() {
           <Route path="/owner/listings/new" element={<CreateListingPage />} />
           <Route path="/owner/listings/:id/edit" element={<EditListingPage />} />
           <Route path="/owner/rentals" element={<div>My Rentals</div>} />
-          <Route path="/owner/reviews" element={<div>Owner Reviews</div>} />
+          <Route path="/owner/reviews" element={<MyReviewsPage />} />
         </Route>
       </Route>
 
