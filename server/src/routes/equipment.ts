@@ -1,25 +1,22 @@
 import { Router } from 'express'
+import {
+  getEquipment,
+  getEquipmentById,
+  createEquipment,
+  updateEquipment,
+  deleteEquipment,
+  uploadImages,
+} from '../controllers/equipmentController.js'
+import { protect, authorize } from '../middlewares/authMiddleware.js'
+import upload from '../middlewares/upload.js'
 
 const router = Router()
 
-router.get('/', (_, res) => {
-  res.json({ success: true, message: 'Get all equipment route' })
-})
-
-router.get('/:id', (_, res) => {
-  res.json({ success: true, message: 'Get equipment by ID route' })
-})
-
-router.post('/', (_, res) => {
-  res.json({ success: true, message: 'Create equipment route' })
-})
-
-router.put('/:id', (_, res) => {
-  res.json({ success: true, message: 'Update equipment route' })
-})
-
-router.delete('/:id', (_, res) => {
-  res.json({ success: true, message: 'Delete equipment route' })
-})
+router.get('/', getEquipment)
+router.get('/:id', getEquipmentById)
+router.post('/', protect, authorize('owner', 'admin'), createEquipment)
+router.put('/:id', protect, updateEquipment)
+router.delete('/:id', protect, deleteEquipment)
+router.post('/upload-images', protect, upload.array('images', 10), uploadImages)
 
 export default router
