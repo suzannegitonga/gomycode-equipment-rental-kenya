@@ -1,6 +1,11 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
+import GuestRoute from './components/GuestRoute'
 import { MainLayout, DashboardLayout, AuthLayout } from './layouts'
+import LoginPage from './pages/LoginPage'
+import RegisterPage from './pages/RegisterPage'
+import EmailVerificationPage from './pages/EmailVerificationPage'
+import ProfilePage from './pages/ProfilePage'
 
 export default function App() {
   return (
@@ -14,16 +19,18 @@ export default function App() {
         <Route path="/contact" element={<div>Contact Us</div>} />
       </Route>
 
-      {/* Auth routes (centered layout, no nav/footer) */}
-      <Route element={<AuthLayout />}>
-        <Route path="/login" element={<div>Login Page</div>} />
-        <Route path="/register" element={<div>Register Page</div>} />
-        <Route path="/verify-email" element={<div>Verify Email Page</div>} />
+      {/* Guest-only routes (redirect to dashboard if logged in) */}
+      <Route element={<GuestRoute />}>
+        <Route element={<AuthLayout />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/verify-email" element={<EmailVerificationPage />} />
+        </Route>
       </Route>
 
       {/* Protected routes - any authenticated user */}
       <Route element={<ProtectedRoute />}>
-        <Route path="/profile" element={<div>Profile Page</div>} />
+        <Route path="/profile" element={<ProfilePage />} />
         <Route path="/checkout/:bookingId" element={<div>Checkout Page</div>} />
         <Route path="/booking/success" element={<div>Booking Success</div>} />
         <Route path="/booking/failed" element={<div>Booking Failed</div>} />
