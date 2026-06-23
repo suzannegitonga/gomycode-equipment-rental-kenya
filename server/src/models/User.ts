@@ -11,6 +11,7 @@ export interface IUser extends Document {
   isEmailVerified: boolean
   profilePic?: string
   phone?: string
+  verificationToken?: string
   createdAt: Date
   updatedAt: Date
   comparePassword(candidatePassword: string): Promise<boolean>
@@ -55,6 +56,9 @@ const userSchema = new Schema<IUser>(
     phone: {
       type: String,
       default: '',
+    },
+    verificationToken: {
+      type: String,
     },
   },
   { timestamps: true },

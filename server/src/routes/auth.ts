@@ -1,29 +1,11 @@
 import { Router } from 'express'
+import { register, login, getMe } from '../controllers/authController.js'
+import { protect } from '../middlewares/authMiddleware.js'
 
 const router = Router()
 
-router.post('/register', (_, res) => {
-  res.json({ success: true, message: 'Register route' })
-})
-
-router.post('/login', (_, res) => {
-  res.json({ success: true, message: 'Login route' })
-})
-
-router.post('/verify-email', (_, res) => {
-  res.json({ success: true, message: 'Verify email route' })
-})
-
-router.get('/me', (_, res) => {
-  res.json({ success: true, message: 'Get current user route' })
-})
-
-router.put('/me', (_, res) => {
-  res.json({ success: true, message: 'Update profile route' })
-})
-
-router.put('/change-password', (_, res) => {
-  res.json({ success: true, message: 'Change password route' })
-})
+router.post('/register', register)
+router.post('/login', login)
+router.get('/me', protect, getMe)
 
 export default router
