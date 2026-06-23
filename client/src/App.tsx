@@ -2,10 +2,16 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
 import GuestRoute from './components/GuestRoute'
 import { MainLayout, DashboardLayout, AuthLayout } from './layouts'
-import LoginPage from './pages/LoginPage'
-import RegisterPage from './pages/RegisterPage'
-import EmailVerificationPage from './pages/EmailVerificationPage'
-import ProfilePage from './pages/ProfilePage'
+import {
+  LoginPage,
+  RegisterPage,
+  EmailVerificationPage,
+  ProfilePage,
+  BrowsePage,
+  ListingDetailsPage,
+  CreateListingPage,
+  EditListingPage,
+} from './pages'
 
 export default function App() {
   return (
@@ -13,8 +19,8 @@ export default function App() {
       {/* Public routes with Navbar + Footer */}
       <Route element={<MainLayout />}>
         <Route path="/" element={<div>Home Page</div>} />
-        <Route path="/listings" element={<div>Browse Listings</div>} />
-        <Route path="/listings/:id" element={<div>Listing Details</div>} />
+        <Route path="/listings" element={<BrowsePage />} />
+        <Route path="/listings/:id" element={<ListingDetailsPage />} />
         <Route path="/how-it-works" element={<div>How it Works</div>} />
         <Route path="/contact" element={<div>Contact Us</div>} />
       </Route>
@@ -52,8 +58,8 @@ export default function App() {
         <Route element={<DashboardLayout />}>
           <Route path="/owner/dashboard" element={<div>Owner Dashboard</div>} />
           <Route path="/owner/listings" element={<div>My Listings</div>} />
-          <Route path="/owner/listings/new" element={<div>Create Listing</div>} />
-          <Route path="/owner/listings/:id/edit" element={<div>Edit Listing</div>} />
+          <Route path="/owner/listings/new" element={<CreateListingPage />} />
+          <Route path="/owner/listings/:id/edit" element={<EditListingPage />} />
           <Route path="/owner/rentals" element={<div>My Rentals</div>} />
           <Route path="/owner/reviews" element={<div>Owner Reviews</div>} />
         </Route>
