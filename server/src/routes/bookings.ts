@@ -1,29 +1,21 @@
 import { Router } from 'express'
+import {
+  createBooking,
+  approveBooking,
+  rejectBooking,
+  completeBooking,
+  getMyBookings,
+  getMyRentals,
+} from '../controllers/bookingController.js'
+import { protect } from '../middlewares/authMiddleware.js'
 
 const router = Router()
 
-router.post('/', (_, res) => {
-  res.json({ success: true, message: 'Create booking route' })
-})
-
-router.put('/:id/approve', (_, res) => {
-  res.json({ success: true, message: 'Approve booking route' })
-})
-
-router.put('/:id/reject', (_, res) => {
-  res.json({ success: true, message: 'Reject booking route' })
-})
-
-router.put('/:id/complete', (_, res) => {
-  res.json({ success: true, message: 'Complete booking route' })
-})
-
-router.get('/my-bookings', (_, res) => {
-  res.json({ success: true, message: 'Get my bookings route' })
-})
-
-router.get('/my-rentals', (_, res) => {
-  res.json({ success: true, message: 'Get my rentals route' })
-})
+router.post('/', protect, createBooking)
+router.put('/:id/approve', protect, approveBooking)
+router.put('/:id/reject', protect, rejectBooking)
+router.put('/:id/complete', protect, completeBooking)
+router.get('/my-bookings', protect, getMyBookings)
+router.get('/my-rentals', protect, getMyRentals)
 
 export default router
