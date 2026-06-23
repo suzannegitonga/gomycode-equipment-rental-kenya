@@ -8,6 +8,7 @@ import equipmentRoutes from './routes/equipment.js'
 import bookingRoutes from './routes/bookings.js'
 import paymentRoutes from './routes/payments.js'
 import reviewRoutes from './routes/reviews.js'
+import { stripeWebhook } from './controllers/paymentController.js'
 
 config()
 
@@ -19,6 +20,8 @@ app.use(cors({
   origin: [frontendUrl, 'http://localhost:5173', 'http://localhost:5174'],
   credentials: true,
 }))
+
+app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), stripeWebhook)
 
 app.use(express.json({ limit: '10mb' }))
 app.use(express.urlencoded({ extended: true, limit: '10mb' }))
