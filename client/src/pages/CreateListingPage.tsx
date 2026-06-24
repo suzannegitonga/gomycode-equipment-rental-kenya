@@ -65,65 +65,95 @@ export default function CreateListingPage() {
     setStep((s) => Math.max(s - 1, 0))
   }
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    setErrors({})
+ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  e.preventDefault()
 
-    const formData = new FormData(e.currentTarget)
-    const specsObj: Record<string, string> = {}
-    specs.forEach((s) => {
-      if (s.key.trim()) specsObj[s.key.trim()] = s.value.trim()
+  console.log('Current step:', step, 'Total steps:', steps.length)
+
+  // Only proceed to next step if not on the last step
+  if (step < steps.length - 1) {
+    console.log('Moving to next step')
+    handleNext()
+    return
+  }
+
+  console.log('On final step, validating and submitting...')
+
+  setErrors({})
+
+  // Validate that images are uploaded
+  if (images.length === 0) {
+    setErrors({ images: 'Please upload at least one image' })
+    addToast('error', 'Please upload at least one image')
+    return
+  }
+
+  const formData = new FormData(e.currentTarget)
+  const specsObj: Record<string, string> = {}
+  specs.forEach((s) => {
+    if (s.key.trim()) specsObj[s.key.trim()] = s.value.trim()
+  })
+
+  const data = {
+    title: formData.get('title') as string,
+    description: formData.get('description') as string,
+    category: formData.get('category') as string,
+    condition: formData.get('condition') as string as any,
+    dailyRate: Number(formData.get('dailyRate')), // Convert to number
+    weeklyRate: formData.get('weeklyRate') ? Number(formData.get('weeklyRate')) : undefined,
+    securityDeposit: Number(formData.get('securityDeposit')), // Convert to number
+    location: formData.get('location') as string,
+    specs: specsObj,
+  }
+
+  console.log('Form data being validated:', data)
+  console.log('Images to upload:', images.length)
+
+  const result = listingSchema.safeParse(data)
+  if (!result.success) {
+    console.log('Validation failed:', result.error.issues)
+    const fieldErrors: Record<string, string> = {}
+    for (const issue of result.error.issues) {
+      const field = issue.path[0] as string
+      if (!fieldErrors[field]) fieldErrors[field] = issue.message
+    }
+    setErrors(fieldErrors)
+    addToast('error', 'Please fix the form errors')
+    return
+  }
+
+  console.log('Validation passed, creating listing...')
+
+  setLoading(true)
+  try {
+    const multipart = new FormData()
+    multipart.append('title', result.data.title)
+    multipart.append('description', result.data.description)
+    multipart.append('category', result.data.category)
+    multipart.append('condition', result.data.condition)
+    multipart.append('dailyRate', String(result.data.dailyRate))
+    if (result.data.weeklyRate) multipart.append('weeklyRate', String(result.data.weeklyRate))
+    multipart.append('securityDeposit', String(result.data.securityDeposit))
+    multipart.append('location', result.data.location)
+    multipart.append('specs', JSON.stringify(specsObj))
+    
+    console.log('Appending', images.length, 'images to FormData')
+    images.forEach((file) => {
+      console.log('Appending image:', file.name)
+      multipart.append('images', file)
     })
 
-    const data = {
-      title: formData.get('title') as string,
-      description: formData.get('description') as string,
-      category: formData.get('category') as string,
-      condition: formData.get('condition') as string as any,
-      dailyRate: Number(formData.get('dailyRate')),
-      weeklyRate: Number(formData.get('weeklyRate')),
-      securityDeposit: Number(formData.get('securityDeposit')),
-      location: formData.get('location') as string,
-      specs: specsObj,
-    }
-
-    const result = listingSchema.safeParse(data)
-    if (!result.success) {
-      const fieldErrors: Record<string, string> = {}
-      for (const issue of result.error.issues) {
-        const field = issue.path[0] as string
-        if (!fieldErrors[field]) fieldErrors[field] = issue.message
-      }
-      setErrors(fieldErrors)
-      addToast('error', 'Please fix the form errors')
-      return
-    }
-
-    console.log('Form data being submitted:', data)
-
-    setLoading(true)
-    try {
-      const multipart = new FormData()
-      multipart.append('title', result.data.title)
-      multipart.append('description', result.data.description)
-      multipart.append('category', result.data.category)
-      multipart.append('condition', result.data.condition)
-      multipart.append('dailyRate', String(result.data.dailyRate))
-      if (result.data.weeklyRate) multipart.append('weeklyRate', String(result.data.weeklyRate))
-      multipart.append('securityDeposit', String(result.data.securityDeposit))
-      multipart.append('location', result.data.location)
-      multipart.append('specs', JSON.stringify(specsObj))
-      images.forEach((file) => multipart.append('images', file))
-
-      await createListing(multipart)
-      addToast('success', 'Listing created successfully!')
-      navigate('/owner/listings')
-    } catch {
-      addToast('error', 'Failed to create listing')
-    } finally {
-      setLoading(false)
-    }
+    const response = await createListing(multipart)
+    console.log('Listing created successfully:', response)
+    addToast('success', 'Listing created successfully!')
+    navigate('/owner/listings')
+  } catch (error) {
+    console.error('Error creating listing:', error)
+    addToast('error', 'Failed to create listing')
+  } finally {
+    setLoading(false)
   }
+}
 
   const conditionOptions = [
     { value: 'new', label: 'New' },
@@ -306,61 +336,68 @@ export default function CreateListingPage() {
             </div>
           </div>
 
-          {/* Step 4: Images */}
-          <div className={step !== 3 ? 'hidden' : ''}>
-            <div className="space-y-4">
-              <h2 className="text-lg font-semibold text-gray-900">Images</h2>
-              <p className="text-sm text-gray-500">
-                Upload up to 10 images. First image will be the cover.
-              </p>
+       {/* Step 4: Images */}
+<div className={step !== 3 ? 'hidden' : ''}>
+  <div className="space-y-4">
+    <h2 className="text-lg font-semibold text-gray-900">Images</h2>
+    <p className="text-sm text-gray-500">
+      Upload up to 10 images. First image will be the cover.
+    </p>
 
-              <div
-                {...getRootProps()}
-                className={`cursor-pointer rounded-lg border-2 border-dashed p-8 text-center transition-colors ${
-                  isDragActive
-                    ? 'border-indigo-500 bg-indigo-50'
-                    : 'border-gray-300 hover:border-indigo-400'
-                }`}
-              >
-                <input {...getInputProps()} />
-                <ImagePlus className="mx-auto h-10 w-10 text-gray-400" />
-                <p className="mt-2 text-sm font-medium text-gray-600">
-                  {isDragActive
-                    ? 'Drop images here...'
-                    : 'Drag & drop images here, or click to select'}
-                </p>
-                <p className="mt-1 text-xs text-gray-400">
-                  PNG, JPG or WebP up to 5MB each
-                </p>
-              </div>
+    {/* Add this error display */}
+    {errors.images && (
+      <div className="rounded-lg bg-red-50 border border-red-200 p-3">
+        <p className="text-sm text-red-600">{errors.images}</p>
+      </div>
+    )}
 
-              {imagePreviews.length > 0 && (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {imagePreviews.map((preview, i) => (
-                    <div key={i} className="group relative aspect-square overflow-hidden rounded-lg bg-gray-100">
-                      <img
-                        src={preview}
-                        alt={`Upload ${i + 1}`}
-                        className="h-full w-full object-cover"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removeImage(i)}
-                        className="absolute right-1 top-1 rounded-full bg-black/50 p-1 text-white opacity-0 transition-opacity group-hover:opacity-100"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                      {i === 0 && (
-                        <span className="absolute bottom-1 left-1 rounded bg-indigo-600 px-1.5 py-0.5 text-xs text-white">
-                          Cover
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+    <div
+      {...getRootProps()}
+      className={`cursor-pointer rounded-lg border-2 border-dashed p-8 text-center transition-colors ${
+        isDragActive
+          ? 'border-indigo-500 bg-indigo-50'
+          : 'border-gray-300 hover:border-indigo-400'
+      }`}
+    >
+      <input {...getInputProps()} />
+      <ImagePlus className="mx-auto h-10 w-10 text-gray-400" />
+      <p className="mt-2 text-sm font-medium text-gray-600">
+        {isDragActive
+          ? 'Drop images here...'
+          : 'Drag & drop images here, or click to select'}
+      </p>
+      <p className="mt-1 text-xs text-gray-400">
+        PNG, JPG or WebP up to 5MB each
+      </p>
+    </div>
+
+    {imagePreviews.length > 0 && (
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {imagePreviews.map((preview, i) => (
+          <div key={i} className="group relative aspect-square overflow-hidden rounded-lg bg-gray-100">
+            <img
+              src={preview}
+              alt={`Upload ${i + 1}`}
+              className="h-full w-full object-cover"
+            />
+            <button
+              type="button"
+              onClick={() => removeImage(i)}
+              className="absolute right-1 top-1 rounded-full bg-black/50 p-1 text-white opacity-0 transition-opacity group-hover:opacity-100"
+            >
+              <X className="h-3 w-3" />
+            </button>
+            {i === 0 && (
+              <span className="absolute bottom-1 left-1 rounded bg-indigo-600 px-1.5 py-0.5 text-xs text-white">
+                Cover
+              </span>
+            )}
           </div>
+        ))}
+      </div>
+    )}
+  </div>
+</div>
         </Card>
 
         {/* Navigation Buttons */}

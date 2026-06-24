@@ -8,6 +8,7 @@ import equipmentRoutes from './routes/equipment.js'
 import bookingRoutes from './routes/bookings.js'
 import paymentRoutes from './routes/payments.js'
 import reviewRoutes from './routes/reviews.js'
+import mpesaRoutes from './routes/mpesaRoutes.js'
 import { stripeWebhook } from './controllers/paymentController.js'
 
 config()
@@ -48,6 +49,7 @@ app.use('/api/equipment', equipmentRoutes)
 app.use('/api/bookings', bookingRoutes)
 app.use('/api/payments', paymentRoutes)
 app.use('/api/reviews', reviewRoutes)
+app.use('/api/payments', mpesaRoutes)
 
 app.use((_req, res) => {
   res.status(404).json({

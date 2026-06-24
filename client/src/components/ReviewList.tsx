@@ -1,5 +1,6 @@
-import { Star, User } from 'lucide-react'
+import { User } from 'lucide-react'
 import type { IReview } from '../types'
+import StarRating from './StarRating'
 
 interface ReviewListProps {
   reviews: IReview[]
@@ -20,13 +21,8 @@ export default function ReviewList({ reviews, averageRating, reviewCount }: Revi
       <div className="flex items-start gap-8">
         <div className="text-center">
           <p className="text-5xl font-bold text-gray-900">{averageRating.toFixed(1)}</p>
-          <div className="mt-1 flex items-center justify-center gap-0.5">
-            {[1, 2, 3, 4, 5].map((s) => (
-              <Star
-                key={s}
-                className={`h-4 w-4 ${s <= Math.round(averageRating) ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`}
-              />
-            ))}
+          <div className="mt-1 flex justify-center">
+            <StarRating rating={Math.round(averageRating)} readonly size="w-3.5 h-3.5" />
           </div>
           <p className="mt-1 text-sm text-gray-500">{reviewCount} reviews</p>
         </div>
@@ -38,7 +34,7 @@ export default function ReviewList({ reviews, averageRating, reviewCount }: Revi
             return (
               <div key={star} className="flex items-center gap-2 text-sm">
                 <span className="w-8 text-right text-gray-600">{star}</span>
-                <Star className="h-3.5 w-3.5 fill-yellow-400 text-yellow-400" />
+                <StarRating rating={1} readonly size="w-3.5 h-3.5" />
                 <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-200">
                   <div
                     className="h-full rounded-full bg-yellow-400 transition-all"
@@ -74,13 +70,8 @@ export default function ReviewList({ reviews, averageRating, reviewCount }: Revi
                       {new Date(review.createdAt).toLocaleDateString()}
                     </span>
                   </div>
-                  <div className="mt-0.5 flex items-center gap-0.5">
-                    {[1, 2, 3, 4, 5].map((s) => (
-                      <Star
-                        key={s}
-                        className={`h-3.5 w-3.5 ${s <= review.rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`}
-                      />
-                    ))}
+                  <div className="mt-0.5">
+                    <StarRating rating={review.rating} readonly size="w-3.5 h-3.5" />
                   </div>
                   {review.comment && (
                     <p className="mt-1.5 text-sm text-gray-600">{review.comment}</p>

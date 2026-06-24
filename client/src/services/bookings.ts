@@ -35,3 +35,16 @@ export async function getMyRentals(): Promise<ApiResponse<IBooking[]>> {
   const response = await api.get('/bookings/my-rentals')
   return response.data
 }
+
+export async function cancelBooking(id: string): Promise<ApiResponse<IBooking>> {
+  const response = await api.put(`/bookings/${id}/cancel`)
+  return response.data
+}
+
+export async function initiateSTKPush(data: {
+  phone: string
+  bookingId: string
+}): Promise<ApiResponse<{ checkoutRequestID: string; merchantRequestID: string }>> {
+  const response = await api.post('/payments/stk-push', data)
+  return response.data
+}

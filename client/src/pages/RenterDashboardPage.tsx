@@ -8,6 +8,7 @@ import {
   CheckCircle,
   XCircle,
   ArrowRight,
+  MessageSquare,
 } from 'lucide-react'
 import { getMyBookings } from '../services/bookings'
 import type { IBooking } from '../types'
@@ -55,6 +56,16 @@ function BookingCard({ booking }: { booking: IBooking }) {
           </span>
           <span className="font-medium text-gray-900">${booking.totalCost}</span>
         </div>
+        {booking.status === 'completed' && (
+          <div className="mt-3">
+            <Link to={`/listings/${booking.equipment._id}`}>
+              <Button size="sm" variant="outline">
+                <MessageSquare className="mr-1 h-3.5 w-3.5" />
+                Leave a Review
+              </Button>
+            </Link>
+          </div>
+        )}
       </div>
     </div>
   )

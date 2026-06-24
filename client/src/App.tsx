@@ -23,6 +23,8 @@ import {
   WishlistPage,
   ChatPage,
   MyReviewsPage,
+  MyListingsPage,
+  MyBookingsPage,
 } from './pages'
 
 export default function App() {
@@ -69,7 +71,7 @@ export default function App() {
       <Route element={<ProtectedRoute allowedRoles={['renter']} />}>
         <Route element={<DashboardLayout />}>
           <Route path="/renter/dashboard" element={<RenterDashboardPage />} />
-          <Route path="/renter/bookings" element={<div>My Bookings</div>} />
+          <Route path="/renter/bookings" element={<MyBookingsPage />} />
           <Route path="/renter/wishlist" element={<WishlistPage />} />
           <Route path="/renter/reviews" element={<MyReviewsPage />} />
         </Route>
@@ -79,7 +81,7 @@ export default function App() {
       <Route element={<ProtectedRoute allowedRoles={['owner']} />}>
         <Route element={<DashboardLayout />}>
           <Route path="/owner/dashboard" element={<OwnerDashboardPage />} />
-          <Route path="/owner/listings" element={<div>My Listings</div>} />
+          <Route path="/owner/listings" element={<MyListingsPage />} />
           <Route path="/owner/listings/new" element={<CreateListingPage />} />
           <Route path="/owner/listings/:id/edit" element={<EditListingPage />} />
           <Route path="/owner/rentals" element={<div>My Rentals</div>} />

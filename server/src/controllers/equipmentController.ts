@@ -93,76 +93,131 @@ export const getEquipmentById = asyncHandler(async (req: AuthRequest, res: Respo
   })
 })
 
-export const createEquipment = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const { title, description, category, condition, dailyRate, weeklyRate, securityDeposit, location, specs: rawSpecs } = req.body
+export const createEquipment = async (req: AuthRequest, res: Response) => {
+  try {
+    console.log('=== CREATE EQUIPMENT REQUEST RECEIVED ===')
+    console.log('Request body:', JSON.stringify(req.body, null, 2))
+    console.log('Files in req.files:', JSON.stringify(
+      (req.files as Express.Multer.File[] | undefined)?.map((f) => ({
+        originalname: f.originalname,
+        mimetype: f.mimetype,
+        size: f.size,
+      })),
+      null, 2,
+    ))
+    console.log('Request user:', req.user)
 
-  if (!title || !description || !category || !condition || !dailyRate || securityDeposit === undefined || !location) {
-    throw new ApiError(400, 'Please provide all required fields')
-  }
+    const { title, description, category, condition, dailyRate, weeklyRate, securityDeposit, location, specs: rawSpecs } = req.body
 
-  const conditionValues = ['new', 'like-new', 'good', 'fair', 'poor']
-  if (!conditionValues.includes(condition)) {
-    throw new ApiError(400, 'Invalid condition value')
-  }
+    if (!title || !description || !category || !condition || !dailyRate || securityDeposit === undefined || !location) {
+      console.error('Validation failed - missing required fields')
+      res.status(400).json({ success: false, message: 'Please provide all required fields' })
+      return
+    }
 
-  if (dailyRate < 0) {
-    throw new ApiError(400, 'Daily rate cannot be negative')
-  }
+    const conditionValues = ['new', 'like-new', 'good', 'fair', 'poor']
+    if (!conditionValues.includes(condition)) {
+      console.error('Validation failed - invalid condition:', condition)
+      res.status(400).json({ success: false, message: 'Invalid condition value' })
+      return
+    }
 
-  if (securityDeposit < 0) {
-    throw new ApiError(400, 'Security deposit cannot be negative')
-  }
+    if (dailyRate < 0) {
+      console.error('Validation failed - negative dailyRate:', dailyRate)
+      res.status(400).json({ success: false, message: 'Daily rate cannot be negative' })
+      return
+    }
 
-  if (title.length < 5 || title.length > 100) {
-    throw new ApiError(400, 'Title must be between 5 and 100 characters')
-  }
+    if (securityDeposit < 0) {
+      console.error('Validation failed - negative securityDeposit:', securityDeposit)
+      res.status(400).json({ success: false, message: 'Security deposit cannot be negative' })
+      return
+    }
 
-  if (description.length < 20) {
-    throw new ApiError(400, 'Description must be at least 20 characters')
-  }
+    if (title.length < 5 || title.length > 100) {
+      console.error('Validation failed - title length:', title.length)
+      res.status(400).json({ success: false, message: 'Title must be between 5 and 100 characters' })
+      return
+    }
 
-  let specs = rawSpecs
-  if (typeof rawSpecs === 'string') {
-    try { specs = JSON.parse(rawSpecs) } catch { specs = {} }
-  }
+    if (description.length < 20) {
+      console.error('Validation failed - description length:', description.length)
+      res.status(400).json({ success: false, message: 'Description must be at least 20 characters' })
+      return
+    }
 
-  let images: string[] = []
-  const files = req.files as Express.Multer.File[] | undefined
-  if (files && files.length > 0) {
-    const uploadPromises = files.map((file) => {
-      return new Promise<string>((resolve, reject) => {
-        const stream = cloudinary.uploader.upload_stream(
-          { folder: 'equipment', resource_type: 'image', transformation: [{ width: 1200, height: 1200, crop: 'limit', quality: 'auto' }] },
-          (error, result) => { if (error) reject(new ApiError(500, 'Image upload failed')); else resolve(result!.secure_url) },
-        )
-        stream.end(file.buffer)
+    let specs = rawSpecs
+    if (typeof rawSpecs === 'string') {
+      try { specs = JSON.parse(rawSpecs) } catch { specs = {} }
+    }
+
+    let images: string[] = []
+    const files = req.files as Express.Multer.File[] | undefined
+    if (files && files.length > 0) {
+      console.log(`Starting Cloudinary upload for ${files.length} files...`)
+      console.log('Cloudinary config check:', {
+        cloud_name: process.env.CLOUDINARY_CLOUD_NAME ? '✓' : '✗',
+        api_key: process.env.CLOUDINARY_API_KEY ? '✓' : '✗',
+        api_secret: process.env.CLOUDINARY_API_SECRET ? '✓' : '✗',
       })
+      const uploadPromises = files.map((file, idx) => {
+        console.log(`Uploading file ${idx + 1}/${files.length}: ${file.originalname}`)
+        return new Promise<string>((resolve, reject) => {
+          const stream = cloudinary.uploader.upload_stream(
+            { folder: 'equipment', resource_type: 'image', transformation: [{ width: 1200, height: 1200, crop: 'limit', quality: 'auto' }] },
+            (error, result) => {
+              if (error) {
+                console.error('Cloudinary upload error:', error)
+                reject(new Error('Image upload failed: ' + error.message))
+              } else {
+                console.log('Cloudinary upload result:', result?.secure_url)
+                resolve(result!.secure_url)
+              }
+            },
+          )
+          stream.end(file.buffer)
+        })
+      })
+      images = await Promise.all(uploadPromises)
+      console.log('Cloudinary upload complete. Images:', images)
+    } else {
+      console.log('No files to upload')
+    }
+
+    console.log('Saving equipment to database...')
+    const equipment = await Equipment.create({
+      title,
+      description,
+      category,
+      condition,
+      dailyRate,
+      weeklyRate: weeklyRate || undefined,
+      securityDeposit,
+      location,
+      specs,
+      images,
+      owner: req.user!.id,
     })
-    images = await Promise.all(uploadPromises)
+
+    console.log('Equipment created:', equipment._id)
+    const populated = await equipment.populate('owner', 'name email profilePic phone')
+    console.log('Equipment populated, sending response')
+
+    res.status(201).json({
+      success: true,
+      data: populated,
+      statusCode: 201,
+    })
+  } catch (error: any) {
+    console.error('Error creating listing:', error)
+    console.error('Error stack:', error.stack)
+    res.status(500).json({
+      success: false,
+      message: error.message,
+      error: process.env.NODE_ENV === 'development' ? error.stack : undefined,
+    })
   }
-
-  const equipment = await Equipment.create({
-    title,
-    description,
-    category,
-    condition,
-    dailyRate,
-    weeklyRate: weeklyRate || undefined,
-    securityDeposit,
-    location,
-    specs,
-    images,
-    owner: req.user!.id,
-  })
-
-  const populated = await equipment.populate('owner', 'name email profilePic phone')
-
-  res.status(201).json({
-    success: true,
-    data: populated,
-    statusCode: 201,
-  })
-})
+}
 
 export const updateEquipment = asyncHandler(async (req: AuthRequest, res: Response) => {
   const equipment = await Equipment.findById(req.params.id)
@@ -232,6 +287,23 @@ export const deleteEquipment = asyncHandler(async (req: AuthRequest, res: Respon
   res.json({
     success: true,
     message: 'Equipment deleted successfully',
+    statusCode: 200,
+  })
+})
+
+export const getMyListings = asyncHandler(async (req: AuthRequest, res: Response) => {
+  console.log('=== GET MY LISTINGS ===')
+  console.log('User:', req.user?.id)
+
+  const listings = await Equipment.find({ owner: req.user!.id })
+    .populate('owner', 'name email profilePic phone')
+    .sort({ createdAt: -1 })
+
+  console.log('My listings found:', listings.length)
+
+  res.json({
+    success: true,
+    data: listings,
     statusCode: 200,
   })
 })

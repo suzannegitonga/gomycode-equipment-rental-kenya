@@ -2,9 +2,9 @@ import { type Response } from 'express'
 import Stripe from 'stripe'
 import Payment from '../models/Payment.js'
 import Booking from '../models/Booking.js'
-import Equipment from '../models/Equipment.js'
 import asyncHandler from '../utils/asyncHandler.js'
 import ApiError from '../utils/ApiError.js'
+import { initiateSTKPush, handleCallback as parseMpesaCallback } from '../services/mpesaService.js'
 import type { AuthRequest } from '../types/index.js'
 
 let stripe: Stripe | null = null
@@ -44,7 +44,7 @@ export const createCheckoutSession = asyncHandler(async (req: AuthRequest, res: 
   }
 
   const existingPayment = await Payment.findOne({ booking: bookingId, status: 'pending' })
-  if (existingPayment) {
+  if (existingPayment?.stripeSessionId) {
     const session = await getStripe().checkout.sessions.retrieve(existingPayment.stripeSessionId)
     if (session.url) {
       res.json({
@@ -169,6 +169,120 @@ export const processRefund = asyncHandler(async (req: AuthRequest, res: Response
     data: populated,
     statusCode: 200,
   })
+})
+
+export const stkPush = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const { phone, bookingId } = req.body
+
+  console.log('=== M-PESA STK PUSH ===')
+  console.log('Request body:', { phone, bookingId })
+  console.log('User:', req.user)
+
+  if (!phone || !bookingId) {
+    throw new ApiError(400, 'Phone number and booking ID are required')
+  }
+
+  const booking = await Booking.findById(bookingId)
+    .populate('renter', 'name email')
+
+  if (!booking) {
+    throw new ApiError(404, 'Booking not found')
+  }
+
+  if (booking.renter._id.toString() !== req.user!.id) {
+    throw new ApiError(403, 'Not authorized to pay for this booking')
+  }
+
+  if (booking.status !== 'pending') {
+    throw new ApiError(400, 'Booking is not in pending status')
+  }
+
+  const amount = Math.round(booking.totalCost)
+  const accountRef = `BOOK-${booking._id.toString().slice(-8)}`
+
+  const result = await initiateSTKPush(
+    phone,
+    amount,
+    accountRef,
+    `Equipment Rental Payment - ${accountRef}`,
+  )
+
+  if (!result.success) {
+    throw new ApiError(500, result.error ?? 'Failed to initiate STK push')
+  }
+
+  const platformFee = Math.round(booking.totalCost * 0.1 * 100) / 100
+  const ownerPayout = booking.totalCost - platformFee
+
+  await Payment.create({
+    booking: bookingId,
+    amount: booking.totalCost,
+    platformFee,
+    ownerPayout,
+    status: 'pending',
+    paymentMethod: 'mpesa',
+    mpesaCheckoutRequestID: result.checkoutRequestID,
+    mpesaMerchantRequestID: result.merchantRequestID,
+    mpesaPhoneNumber: phone,
+  })
+
+  console.log('STK push initiated successfully:', { checkoutRequestID: result.checkoutRequestID })
+
+  res.json({
+    success: true,
+    data: {
+      message: 'STK push sent to your phone. Enter your M-Pesa PIN to complete payment.',
+      checkoutRequestID: result.checkoutRequestID,
+      merchantRequestID: result.merchantRequestID,
+    },
+    statusCode: 200,
+  })
+})
+
+export const mpesaCallback = asyncHandler(async (req: AuthRequest, res: Response) => {
+  console.log('=== M-PESA CALLBACK RECEIVED ===')
+  console.log('Callback body:', JSON.stringify(req.body, null, 2))
+
+  const parsed = parseMpesaCallback(req.body)
+
+  if (!parsed.success) {
+    console.log('Payment failed in callback:', parsed.resultDesc)
+    if (parsed.checkoutRequestID) {
+      await Payment.findOneAndUpdate(
+        { mpesaCheckoutRequestID: parsed.checkoutRequestID },
+        { status: 'failed', mpesaResultDesc: parsed.resultDesc },
+      )
+    }
+    res.json({ ResultCode: 1, ResultDesc: 'Payment failed' })
+    return
+  }
+
+  console.log('Payment successful. M-Pesa receipt:', parsed.mpesaReceiptNumber)
+
+  const payment = await Payment.findOne({ mpesaCheckoutRequestID: parsed.checkoutRequestID })
+
+  if (!payment) {
+    console.error('Payment record not found for checkout:', parsed.checkoutRequestID)
+    res.json({ ResultCode: 1, ResultDesc: 'Payment record not found' })
+    return
+  }
+
+  payment.status = 'paid'
+  payment.mpesaReceiptNumber = parsed.mpesaReceiptNumber
+  payment.mpesaTransactionDate = parsed.transactionDate
+  await payment.save()
+
+  console.log('Payment updated:', { id: payment._id, receipt: parsed.mpesaReceiptNumber })
+
+  const booking = await Booking.findById(payment.booking)
+  if (booking) {
+    booking.paymentStatus = 'paid'
+    await booking.save()
+    console.log('Booking payment status updated:', { id: booking._id, paymentStatus: 'paid' })
+  }
+
+  console.log('Callback processed successfully')
+  res.json({ ResultCode: 0, ResultDesc: 'Success' })
 })
 
 export const stripeWebhook = asyncHandler(async (req: AuthRequest, res: Response) => {

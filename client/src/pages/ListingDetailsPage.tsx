@@ -2,19 +2,26 @@ import { useState, useEffect } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import {
   MapPin,
-  Star,
   Calendar,
   Shield,
-  User,
   CheckCircle,
   DollarSign,
+  MessageSquare,
 } from 'lucide-react'
 import { getListingById } from '../services/equipmentService'
-import type { IEquipment } from '../types'
+import { getEquipmentReviews, createReview } from '../services/reviews'
+import { getMyBookings } from '../services/bookings'
+import { useAuthStore } from '../store/authStore'
+import { useUIStore } from '../store/uiStore'
+import type { IEquipment, IReview, IBooking } from '../types'
 import ImageGallery from '../components/ImageGallery'
 import Badge from '../components/Badge'
 import Button from '../components/Button'
 import Card from '../components/Card'
+import Modal from '../components/Modal'
+import ReviewForm from '../components/ReviewForm'
+import ReviewList from '../components/ReviewList'
+import StarRating from '../components/StarRating'
 import { CardSkeleton } from '../components/SkeletonLoader'
 
 const conditionBadge = {
@@ -28,12 +35,22 @@ const conditionBadge = {
 export default function ListingDetailsPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const user = useAuthStore((s) => s.user)
+  const addToast = useUIStore((s) => s.addToast)
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
 
   const [equipment, setEquipment] = useState<IEquipment | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  const [reviews, setReviews] = useState<IReview[]>([])
+  const [reviewsLoading, setReviewsLoading] = useState(true)
+
+  const [canReview, setCanReview] = useState(false)
+  const [reviewBookingId, setReviewBookingId] = useState<string | null>(null)
+  const [showReviewModal, setShowReviewModal] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
     if (!id) return
@@ -44,6 +61,62 @@ export default function ListingDetailsPage() {
       .catch(() => setError('Failed to load listing'))
       .finally(() => setLoading(false))
   }, [id])
+
+  useEffect(() => {
+    if (!id) return
+    setReviewsLoading(true)
+    getEquipmentReviews(id)
+      .then((res) => setReviews(res.data ?? []))
+      .catch(() => {})
+      .finally(() => setReviewsLoading(false))
+  }, [id])
+
+  useEffect(() => {
+    if (!id || !user) {
+      setCanReview(false)
+      setReviewBookingId(null)
+      return
+    }
+    getMyBookings()
+      .then((res) => {
+        const bookings = res.data ?? []
+        const completed = bookings.filter(
+          (b: IBooking) =>
+            b.status === 'completed' &&
+            (typeof b.equipment === 'string' ? b.equipment === id : b.equipment._id === id),
+        )
+        if (completed.length === 0) {
+          setCanReview(false)
+          return
+        }
+        const alreadyReviewed = reviews.some((r) => r.renter._id === user._id)
+        if (!alreadyReviewed) {
+          setCanReview(true)
+          setReviewBookingId(completed[0]._id)
+        } else {
+          setCanReview(false)
+        }
+      })
+      .catch(() => {})
+  }, [id, user, reviews])
+
+  const handleSubmitReview = async (rating: number, comment: string) => {
+    if (!reviewBookingId) return
+    setSubmitting(true)
+    try {
+      await createReview({ bookingId: reviewBookingId, rating, comment })
+      addToast('success', 'Review submitted successfully!')
+      setShowReviewModal(false)
+      const res = await getEquipmentReviews(id!)
+      setReviews(res.data ?? [])
+      setCanReview(false)
+    } catch (err: any) {
+      const msg = err.response?.data?.message ?? 'Failed to submit review'
+      addToast('error', msg)
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   if (loading) {
     return (
@@ -118,7 +191,7 @@ export default function ListingDetailsPage() {
                 {equipment.location}
               </div>
               <div className="flex items-center gap-1">
-                <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                <StarRating rating={Math.round(equipment.averageRating)} readonly size="w-4 h-4" />
                 <span className="font-medium text-gray-900">
                   {equipment.averageRating.toFixed(1)}
                 </span>
@@ -160,6 +233,30 @@ export default function ListingDetailsPage() {
                   Verified Owner
                 </div>
               </div>
+            </div>
+          </Card>
+
+          {/* Reviews Section */}
+          <Card>
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-gray-900">Reviews & Ratings</h2>
+              {canReview && (
+                <Button size="sm" onClick={() => setShowReviewModal(true)}>
+                  <MessageSquare className="mr-1 h-4 w-4" />
+                  Write a Review
+                </Button>
+              )}
+            </div>
+            <div className="mt-4">
+              {reviewsLoading ? (
+                <p className="text-sm text-gray-400">Loading reviews...</p>
+              ) : (
+                <ReviewList
+                  reviews={reviews}
+                  averageRating={equipment.averageRating}
+                  reviewCount={equipment.reviewCount}
+                />
+              )}
             </div>
           </Card>
         </div>
@@ -285,6 +382,15 @@ export default function ListingDetailsPage() {
           </div>
         </div>
       </div>
+
+      {/* Write a Review Modal */}
+      <Modal
+        isOpen={showReviewModal}
+        onClose={() => setShowReviewModal(false)}
+        title="Write a Review"
+      >
+        <ReviewForm onSubmit={handleSubmitReview} loading={submitting} />
+      </Modal>
     </div>
   )
 }
