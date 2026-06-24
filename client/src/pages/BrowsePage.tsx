@@ -44,8 +44,7 @@ export default function BrowsePage() {
   const [error, setError] = useState('')
 
   const [debouncedSearch, setDebouncedSearch] = useState('')
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout>>()
-
+ const debounceTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => {
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current)
     debounceTimerRef.current = setTimeout(() => setDebouncedSearch(search), 400)
