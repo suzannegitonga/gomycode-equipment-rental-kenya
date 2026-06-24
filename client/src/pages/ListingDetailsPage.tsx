@@ -9,7 +9,7 @@ import {
   CheckCircle,
   DollarSign,
 } from 'lucide-react'
-import { getListingById } from '../services/listings'
+import { getListingById } from '../services/equipmentService'
 import type { IEquipment } from '../types'
 import ImageGallery from '../components/ImageGallery'
 import Badge from '../components/Badge'
@@ -240,7 +240,7 @@ export default function ListingDetailsPage() {
                 disabled={!equipment.isAvailable || days <= 0}
                 onClick={() => {
                   if (equipment.isAvailable && days > 0) {
-                    navigate(`/checkout/${equipment._id}`)
+                    navigate(`/checkout/${equipment._id}?startDate=${startDate}&endDate=${endDate}`)
                   }
                 }}
               >

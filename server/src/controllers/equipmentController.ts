@@ -94,7 +94,7 @@ export const getEquipmentById = asyncHandler(async (req: AuthRequest, res: Respo
 })
 
 export const createEquipment = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const { title, description, category, condition, dailyRate, weeklyRate, securityDeposit, location, specs, images } = req.body
+  const { title, description, category, condition, dailyRate, weeklyRate, securityDeposit, location, specs: rawSpecs } = req.body
 
   if (!title || !description || !category || !condition || !dailyRate || securityDeposit === undefined || !location) {
     throw new ApiError(400, 'Please provide all required fields')
@@ -121,13 +121,33 @@ export const createEquipment = asyncHandler(async (req: AuthRequest, res: Respon
     throw new ApiError(400, 'Description must be at least 20 characters')
   }
 
+  let specs = rawSpecs
+  if (typeof rawSpecs === 'string') {
+    try { specs = JSON.parse(rawSpecs) } catch { specs = {} }
+  }
+
+  let images: string[] = []
+  const files = req.files as Express.Multer.File[] | undefined
+  if (files && files.length > 0) {
+    const uploadPromises = files.map((file) => {
+      return new Promise<string>((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          { folder: 'equipment', resource_type: 'image', transformation: [{ width: 1200, height: 1200, crop: 'limit', quality: 'auto' }] },
+          (error, result) => { if (error) reject(new ApiError(500, 'Image upload failed')); else resolve(result!.secure_url) },
+        )
+        stream.end(file.buffer)
+      })
+    })
+    images = await Promise.all(uploadPromises)
+  }
+
   const equipment = await Equipment.create({
     title,
     description,
     category,
     condition,
     dailyRate,
-    weeklyRate,
+    weeklyRate: weeklyRate || undefined,
     securityDeposit,
     location,
     specs,

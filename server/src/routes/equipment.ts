@@ -14,7 +14,7 @@ const router = Router()
 
 router.get('/', getEquipment)
 router.get('/:id', getEquipmentById)
-router.post('/', protect, authorize('owner', 'admin'), createEquipment)
+router.post('/', protect, authorize('owner', 'admin'), upload.array('images', 10), createEquipment)
 router.put('/:id', protect, updateEquipment)
 router.delete('/:id', protect, deleteEquipment)
 router.post('/upload-images', protect, upload.array('images', 10), uploadImages)

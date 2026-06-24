@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Search, SlidersHorizontal, Grid3X3, List, X, ChevronLeft, ChevronRight } from 'lucide-react'
 import { mockListingsCategories } from '../types/mockData'
-import { getListings } from '../services/listings'
+import { getListings } from '../services/equipmentService'
 import type { IEquipment } from '../types'
 import ListingCard from '../components/ListingCard'
 import Input from '../components/Input'

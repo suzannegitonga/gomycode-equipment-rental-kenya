@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   CalendarCheck,
@@ -9,19 +9,20 @@ import {
   XCircle,
   ArrowRight,
 } from 'lucide-react'
-import { mockBookings, mockReviews } from '../types/mockData'
+import { getMyBookings } from '../services/bookings'
 import type { IBooking } from '../types'
 import Card from '../components/Card'
 import Badge from '../components/Badge'
 import Button from '../components/Button'
+import { CardSkeleton } from '../components/SkeletonLoader'
 import { useAuthStore } from '../store/authStore'
 
-const statusBadge = {
-  pending: 'warning' as const,
-  confirmed: 'info' as const,
-  active: 'info' as const,
-  completed: 'success' as const,
-  cancelled: 'danger' as const,
+const statusBadge: Record<string, 'warning' | 'info' | 'success' | 'danger'> = {
+  pending: 'warning',
+  confirmed: 'info',
+  active: 'info',
+  completed: 'success',
+  cancelled: 'danger',
 }
 
 function BookingCard({ booking }: { booking: IBooking }) {
@@ -43,7 +44,7 @@ function BookingCard({ booking }: { booking: IBooking }) {
             </Link>
             <p className="text-sm text-gray-500">{booking.equipment.location}</p>
           </div>
-          <Badge variant={statusBadge[booking.status]} size="sm">
+          <Badge variant={statusBadge[booking.status] ?? 'warning'} size="sm">
             {booking.status}
           </Badge>
         </div>
@@ -61,21 +62,44 @@ function BookingCard({ booking }: { booking: IBooking }) {
 
 export default function RenterDashboardPage() {
   const user = useAuthStore((s) => s.user)
+  const [bookings, setBookings] = useState<IBooking[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
-  const { activeBookings, completedBookings, cancelledBookings, pendingReviews } = useMemo(() => {
-    const active = mockBookings.filter((b) =>
-      ['pending', 'confirmed', 'active'].includes(b.status),
-    )
-    const completed = mockBookings.filter((b) => b.status === 'completed')
-    const cancelled = mockBookings.filter((b) => b.status === 'cancelled')
-    const pending = mockReviews.filter((r) => !r.comment)
-    return {
-      activeBookings: active,
-      completedBookings: completed,
-      cancelledBookings: cancelled,
-      pendingReviews: pending,
-    }
+  useEffect(() => {
+    setLoading(true)
+    setError('')
+    getMyBookings()
+      .then((res) => setBookings(res.data ?? []))
+      .catch(() => setError('Failed to load bookings'))
+      .finally(() => setLoading(false))
   }, [])
+
+  const activeBookings = bookings.filter((b) =>
+    ['pending', 'confirmed', 'active'].includes(b.status),
+  )
+  const completedBookings = bookings.filter((b) => b.status === 'completed')
+  const cancelledBookings = bookings.filter((b) => b.status === 'cancelled')
+
+  if (loading) {
+    return (
+      <div className="space-y-8">
+        <CardSkeleton />
+        <CardSkeleton />
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="py-16 text-center">
+        <p className="text-lg font-medium text-gray-900">Failed to load dashboard</p>
+        <Button variant="outline" className="mt-4" onClick={() => window.location.reload()}>
+          Try Again
+        </Button>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-8">
@@ -127,8 +151,8 @@ export default function RenterDashboardPage() {
               <Star className="h-5 w-5 text-yellow-600" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-gray-900">{pendingReviews.length}</p>
-              <p className="text-xs text-gray-500">Pending Reviews</p>
+              <p className="text-2xl font-bold text-gray-900">{bookings.length}</p>
+              <p className="text-xs text-gray-500">Total Bookings</p>
             </div>
           </div>
         </Card>
@@ -168,27 +192,12 @@ export default function RenterDashboardPage() {
         </Card>
 
         <Card>
-          <h2 className="text-lg font-semibold text-gray-900">My Reviews</h2>
+          <h2 className="text-lg font-semibold text-gray-900">Cancelled</h2>
           <div className="mt-4 space-y-3">
-            {mockReviews.length > 0 ? (
-              mockReviews.map((r) => (
-                <div key={r._id} className="rounded-lg border border-gray-100 bg-gray-50 p-3">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-medium text-gray-900">{r.equipment.title}</p>
-                    <div className="flex items-center gap-0.5">
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`h-3.5 w-3.5 ${i < r.rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                  <p className="mt-1 text-xs text-gray-500">{r.comment}</p>
-                </div>
-              ))
+            {cancelledBookings.length > 0 ? (
+              cancelledBookings.map((b) => <BookingCard key={b._id} booking={b} />)
             ) : (
-              <p className="py-8 text-center text-sm text-gray-500">No reviews yet</p>
+              <p className="py-8 text-center text-sm text-gray-500">No cancelled bookings</p>
             )}
           </div>
         </Card>

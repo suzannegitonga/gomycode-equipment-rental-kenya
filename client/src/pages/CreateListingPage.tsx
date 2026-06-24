@@ -4,7 +4,7 @@ import { useDropzone } from 'react-dropzone'
 import { Upload, X, ChevronLeft, ChevronRight, ImagePlus } from 'lucide-react'
 import { useUIStore } from '../store/uiStore'
 import { listingSchema } from '../utils/validation'
-import { createListing, uploadListingImages } from '../services/listings'
+import { createListing } from '../services/equipmentService'
 import { mockListingsCategories } from '../types/mockData'
 import Button from '../components/Button'
 import Input from '../components/Input'
@@ -80,9 +80,9 @@ export default function CreateListingPage() {
       description: formData.get('description') as string,
       category: formData.get('category') as string,
       condition: formData.get('condition') as string as any,
-      dailyRate: formData.get('dailyRate') as string,
-      weeklyRate: formData.get('weeklyRate') as string,
-      securityDeposit: formData.get('securityDeposit') as string,
+      dailyRate: Number(formData.get('dailyRate')),
+      weeklyRate: Number(formData.get('weeklyRate')),
+      securityDeposit: Number(formData.get('securityDeposit')),
       location: formData.get('location') as string,
       specs: specsObj,
     }
@@ -99,15 +99,23 @@ export default function CreateListingPage() {
       return
     }
 
+    console.log('Form data being submitted:', data)
+
     setLoading(true)
     try {
-      let imageUrls: string[] = []
-      if (images.length > 0) {
-        const uploadRes = await uploadListingImages(images)
-        imageUrls = uploadRes.data?.urls ?? []
-      }
+      const multipart = new FormData()
+      multipart.append('title', result.data.title)
+      multipart.append('description', result.data.description)
+      multipart.append('category', result.data.category)
+      multipart.append('condition', result.data.condition)
+      multipart.append('dailyRate', String(result.data.dailyRate))
+      if (result.data.weeklyRate) multipart.append('weeklyRate', String(result.data.weeklyRate))
+      multipart.append('securityDeposit', String(result.data.securityDeposit))
+      multipart.append('location', result.data.location)
+      multipart.append('specs', JSON.stringify(specsObj))
+      images.forEach((file) => multipart.append('images', file))
 
-      await createListing({ ...result.data, images: imageUrls })
+      await createListing(multipart)
       addToast('success', 'Listing created successfully!')
       navigate('/owner/listings')
     } catch {
@@ -172,7 +180,7 @@ export default function CreateListingPage() {
       <form onSubmit={handleSubmit}>
         <Card>
           {/* Step 1: Basic Info */}
-          {step === 0 && (
+          <div className={step !== 0 ? 'hidden' : ''}>
             <div className="space-y-4">
               <h2 className="text-lg font-semibold text-gray-900">Basic Information</h2>
               <Input
@@ -218,10 +226,10 @@ export default function CreateListingPage() {
                 error={errors.location}
               />
             </div>
-          )}
+          </div>
 
           {/* Step 2: Specs */}
-          {step === 1 && (
+          <div className={step !== 1 ? 'hidden' : ''}>
             <div className="space-y-4">
               <h2 className="text-lg font-semibold text-gray-900">
                 Details & Specifications
@@ -260,10 +268,10 @@ export default function CreateListingPage() {
                 + Add Spec
               </Button>
             </div>
-          )}
+          </div>
 
           {/* Step 3: Pricing */}
-          {step === 2 && (
+          <div className={step !== 2 ? 'hidden' : ''}>
             <div className="space-y-4">
               <h2 className="text-lg font-semibold text-gray-900">Pricing</h2>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -296,10 +304,10 @@ export default function CreateListingPage() {
                 error={errors.securityDeposit}
               />
             </div>
-          )}
+          </div>
 
           {/* Step 4: Images */}
-          {step === 3 && (
+          <div className={step !== 3 ? 'hidden' : ''}>
             <div className="space-y-4">
               <h2 className="text-lg font-semibold text-gray-900">Images</h2>
               <p className="text-sm text-gray-500">
@@ -352,7 +360,7 @@ export default function CreateListingPage() {
                 </div>
               )}
             </div>
-          )}
+          </div>
         </Card>
 
         {/* Navigation Buttons */}

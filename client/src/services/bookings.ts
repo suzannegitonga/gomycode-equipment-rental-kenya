@@ -5,6 +5,7 @@ export async function createBooking(data: {
   equipmentId: string
   startDate: string
   endDate: string
+  totalCost?: number
 }): Promise<ApiResponse<IBooking>> {
   const response = await api.post('/bookings', data)
   return response.data
