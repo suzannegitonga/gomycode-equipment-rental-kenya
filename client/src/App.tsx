@@ -1,6 +1,8 @@
+import { useEffect } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
 import GuestRoute from './components/GuestRoute'
+import { useAuthStore } from './store/authStore'
 import { MainLayout, DashboardLayout, AuthLayout } from './layouts'
 import {
   LoginPage,
@@ -24,6 +26,15 @@ import {
 } from './pages'
 
 export default function App() {
+  const initializeAuth = useAuthStore((s) => s.initializeAuth)
+  const isInitialized = useAuthStore((s) => s.isInitialized)
+
+  useEffect(() => {
+    if (!isInitialized) {
+      initializeAuth()
+    }
+  }, [initializeAuth, isInitialized])
+
   return (
     <Routes>
       {/* Public routes with Navbar + Footer */}
