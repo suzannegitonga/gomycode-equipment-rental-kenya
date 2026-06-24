@@ -1,13 +1,10 @@
 import { Router } from 'express'
+import { createReview, getEquipmentReviews } from '../controllers/reviewController.js'
+import { protect } from '../middlewares/authMiddleware.js'
 
 const router = Router()
 
-router.post('/', (_, res) => {
-  res.json({ success: true, message: 'Create review route' })
-})
-
-router.get('/equipment/:id', (_, res) => {
-  res.json({ success: true, message: 'Get equipment reviews route' })
-})
+router.post('/', protect, createReview)
+router.get('/equipment/:id', getEquipmentReviews)
 
 export default router
