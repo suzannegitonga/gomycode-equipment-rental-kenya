@@ -16,10 +16,13 @@ const app = express()
 const port = Number(process.env.PORT ?? 5000)
 const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:5173'
 
+// ✅ New - allows both 5173 and 5175 (or use environment variable)
 app.use(cors({
-  origin: [frontendUrl, 'http://localhost:5173', 'http://localhost:5174'],
+  origin: ['http://localhost:5173', 'http://localhost:5175'],
   credentials: true,
-}))
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+}));
 
 app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), stripeWebhook)
 
