@@ -16,20 +16,11 @@ config()
 const app = express()
 const port = Number(process.env.PORT ?? 5001)
 
-const rawClientUrl = process.env.CLIENT_URL ?? 'http://localhost:5173'
-const allowedOrigins = rawClientUrl.split(',').map((s) => s.trim()).filter(Boolean)
-
 app.use(cors({
-  origin: function (origin, callback) {
-    if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
-      callback(null, true)
-    } else {
-      callback(null, false)
-    }
-  },
+  origin: ['https://gomycode-equipment-rental-kenya.vercel.app', 'http://localhost:5173'],
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
 }));
 
 app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), stripeWebhook)
