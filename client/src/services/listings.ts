@@ -12,7 +12,7 @@ export async function getListingById(id: string): Promise<ApiResponse<IEquipment
   return response.data
 }
 
-export async function createListing(data: ListingFormData): Promise<ApiResponse<IEquipment>> {
+export async function createListing(data: ListingFormData & { images?: string[] }): Promise<ApiResponse<IEquipment>> {
   const response = await api.post('/equipment', data)
   return response.data
 }

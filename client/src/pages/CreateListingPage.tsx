@@ -4,6 +4,7 @@ import { useDropzone } from 'react-dropzone'
 import { Upload, X, ChevronLeft, ChevronRight, ImagePlus } from 'lucide-react'
 import { useUIStore } from '../store/uiStore'
 import { listingSchema } from '../utils/validation'
+import { createListing, uploadListingImages } from '../services/listings'
 import { mockListingsCategories } from '../types/mockData'
 import Button from '../components/Button'
 import Input from '../components/Input'
@@ -100,6 +101,13 @@ export default function CreateListingPage() {
 
     setLoading(true)
     try {
+      let imageUrls: string[] = []
+      if (images.length > 0) {
+        const uploadRes = await uploadListingImages(images)
+        imageUrls = uploadRes.data?.urls ?? []
+      }
+
+      await createListing({ ...result.data, images: imageUrls })
       addToast('success', 'Listing created successfully!')
       navigate('/owner/listings')
     } catch {

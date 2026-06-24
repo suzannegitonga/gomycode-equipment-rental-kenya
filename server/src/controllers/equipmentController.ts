@@ -94,7 +94,7 @@ export const getEquipmentById = asyncHandler(async (req: AuthRequest, res: Respo
 })
 
 export const createEquipment = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const { title, description, category, condition, dailyRate, weeklyRate, securityDeposit, location, specs } = req.body
+  const { title, description, category, condition, dailyRate, weeklyRate, securityDeposit, location, specs, images } = req.body
 
   if (!title || !description || !category || !condition || !dailyRate || securityDeposit === undefined || !location) {
     throw new ApiError(400, 'Please provide all required fields')
@@ -131,6 +131,7 @@ export const createEquipment = asyncHandler(async (req: AuthRequest, res: Respon
     securityDeposit,
     location,
     specs,
+    images,
     owner: req.user!.id,
   })
 

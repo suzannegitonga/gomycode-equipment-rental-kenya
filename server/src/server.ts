@@ -15,13 +15,12 @@ config()
 const app = express()
 const port = Number(process.env.PORT ?? 5000)
 const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:5173'
-
-// ✅ New - allows both 5173 and 5175 (or use environment variable)
+// 🚨 REPLACE YOUR CORS BLOCK WITH THIS:
 app.use(cors({
-  origin: ['http://localhost:5173', 'http://localhost:5175'],
+  origin: true, // Automatically accepts the requesting origin (5173, 5175, etc.)
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }));
 
 app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), stripeWebhook)

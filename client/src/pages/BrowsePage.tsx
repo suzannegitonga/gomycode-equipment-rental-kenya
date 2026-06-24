@@ -1,6 +1,8 @@
-import { useState, useMemo } from 'react'
-import { Search, SlidersHorizontal, Grid3X3, List, X } from 'lucide-react'
-import { mockListings, mockListingsCategories } from '../types/mockData'
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { Search, SlidersHorizontal, Grid3X3, List, X, ChevronLeft, ChevronRight } from 'lucide-react'
+import { mockListingsCategories } from '../types/mockData'
+import { getListings } from '../services/listings'
+import type { IEquipment } from '../types'
 import ListingCard from '../components/ListingCard'
 import Input from '../components/Input'
 import Select from '../components/Select'
@@ -34,64 +36,57 @@ export default function BrowsePage() {
   const [priceMin, setPriceMin] = useState('')
   const [priceMax, setPriceMax] = useState('')
   const [showFilters, setShowFilters] = useState(false)
-  const [loading] = useState(false)
+  const [page, setPage] = useState(1)
 
-  const filteredListings = useMemo(() => {
-    let items = [...mockListings]
+  const [listings, setListings] = useState<IEquipment[]>([])
+  const [pagination, setPagination] = useState({ page: 1, limit: 12, total: 0, pages: 0 })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
-    if (search) {
-      const q = search.toLowerCase()
-      items = items.filter(
-        (l) =>
-          l.title.toLowerCase().includes(q) ||
-          l.description.toLowerCase().includes(q) ||
-          l.location.toLowerCase().includes(q),
-      )
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout>>()
+
+  useEffect(() => {
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current)
+    debounceTimerRef.current = setTimeout(() => setDebouncedSearch(search), 400)
+    return () => { if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current) }
+  }, [search])
+
+  const fetchListings = useCallback(async (params: Record<string, string>) => {
+    setLoading(true)
+    setError('')
+    try {
+      const response = await getListings(params)
+      setListings(response.data ?? [])
+      setPagination(response.pagination)
+    } catch {
+      setError('Failed to load listings')
+      setListings([])
+    } finally {
+      setLoading(false)
     }
+  }, [])
 
-    if (category) {
-      items = items.filter((l) => l.category === category)
-    }
-
-    if (condition) {
-      items = items.filter((l) => l.condition === condition)
-    }
-
-    if (priceMin) {
-      items = items.filter((l) => l.dailyRate >= Number(priceMin))
-    }
-
-    if (priceMax) {
-      items = items.filter((l) => l.dailyRate <= Number(priceMax))
-    }
-
-    switch (sortBy) {
-      case 'price-asc':
-        items.sort((a, b) => a.dailyRate - b.dailyRate)
-        break
-      case 'price-desc':
-        items.sort((a, b) => b.dailyRate - a.dailyRate)
-        break
-      case 'rating':
-        items.sort((a, b) => b.averageRating - a.averageRating)
-        break
-      default:
-        items.sort(
-          (a, b) =>
-            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-        )
-    }
-
-    return items
-  }, [search, category, condition, sortBy, priceMin, priceMax])
+  useEffect(() => {
+    const params: Record<string, string> = { page: String(page), limit: '12' }
+    if (debouncedSearch) params.search = debouncedSearch
+    if (category) params.category = category
+    if (condition) params.condition = condition
+    if (sortBy !== 'newest') params.sortBy = sortBy
+    if (priceMin) params.priceMin = priceMin
+    if (priceMax) params.priceMax = priceMax
+    fetchListings(params)
+  }, [debouncedSearch, category, condition, sortBy, priceMin, priceMax, page, fetchListings])
 
   const clearFilters = () => {
     setSearch('')
+    setDebouncedSearch('')
     setCategory('')
     setCondition('')
     setPriceMin('')
     setPriceMax('')
     setSortBy('newest')
+    setPage(1)
   }
 
   const hasActiveFilters = search || category || condition || priceMin || priceMax
@@ -114,7 +109,7 @@ export default function BrowsePage() {
             type="text"
             placeholder="Search equipment, category, or location..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
             className="w-full rounded-lg border border-gray-300 py-2 pl-10 pr-4 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
           />
         </div>
@@ -157,13 +152,13 @@ export default function BrowsePage() {
                 ...mockListingsCategories.map((c) => ({ value: c, label: c })),
               ]}
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
+              onChange={(e) => { setCategory(e.target.value); setPage(1) }}
             />
             <Select
               label="Condition"
               options={conditionOptions}
               value={condition}
-              onChange={(e) => setCondition(e.target.value)}
+              onChange={(e) => { setCondition(e.target.value); setPage(1) }}
             />
             <Input
               label="Min Price ($/day)"
@@ -171,7 +166,7 @@ export default function BrowsePage() {
               min="0"
               placeholder="0"
               value={priceMin}
-              onChange={(e) => setPriceMin(e.target.value)}
+              onChange={(e) => { setPriceMin(e.target.value); setPage(1) }}
             />
             <Input
               label="Max Price ($/day)"
@@ -179,18 +174,18 @@ export default function BrowsePage() {
               min="0"
               placeholder="1000"
               value={priceMax}
-              onChange={(e) => setPriceMax(e.target.value)}
+              onChange={(e) => { setPriceMax(e.target.value); setPage(1) }}
             />
             <Select
               label="Sort By"
               options={sortOptions}
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
+              onChange={(e) => { setSortBy(e.target.value); setPage(1) }}
             />
           </div>
           {hasActiveFilters && (
             <div className="mt-3 flex items-center gap-2 text-sm text-gray-500">
-              <span>{filteredListings.length} results</span>
+              <span>{pagination.total} results</span>
               <button
                 onClick={clearFilters}
                 className="flex items-center gap-1 text-indigo-600 hover:text-indigo-500"
@@ -203,6 +198,14 @@ export default function BrowsePage() {
         </div>
       )}
 
+      {/* Error state */}
+      {error && (
+        <div className="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-center text-sm text-red-600">
+          {error}
+          <button onClick={() => fetchListings({ page: String(page), limit: '12' })} className="ml-2 font-medium underline">Try again</button>
+        </div>
+      )}
+
       {/* Results */}
       {loading ? (
         <div className={viewMode === 'grid' ? 'grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3' : 'space-y-4'}>
@@ -210,7 +213,7 @@ export default function BrowsePage() {
             <CardSkeleton key={i} />
           ))}
         </div>
-      ) : filteredListings.length === 0 ? (
+      ) : listings.length === 0 ? (
         <div className="py-16 text-center">
           <p className="text-lg font-medium text-gray-900">No equipment found</p>
           <p className="mt-1 text-sm text-gray-500">
@@ -222,15 +225,40 @@ export default function BrowsePage() {
         </div>
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredListings.map((item) => (
+          {listings.map((item) => (
             <ListingCard key={item._id} equipment={item} />
           ))}
         </div>
       ) : (
         <div className="space-y-4">
-          {filteredListings.map((item) => (
+          {listings.map((item) => (
             <ListingCard key={item._id} equipment={item} />
           ))}
+        </div>
+      )}
+
+      {/* Pagination */}
+      {pagination.pages > 1 && (
+        <div className="mt-8 flex items-center justify-center gap-4">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => p - 1)}
+          >
+            <ChevronLeft className="h-4 w-4" /> Previous
+          </Button>
+          <span className="text-sm text-gray-600">
+            Page {pagination.page} of {pagination.pages}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page >= pagination.pages}
+            onClick={() => setPage((p) => p + 1)}
+          >
+            Next <ChevronRight className="h-4 w-4" />
+          </Button>
         </div>
       )}
     </div>

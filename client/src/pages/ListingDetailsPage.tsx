@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import {
   MapPin,
@@ -9,11 +9,13 @@ import {
   CheckCircle,
   DollarSign,
 } from 'lucide-react'
-import { mockListings } from '../types/mockData'
+import { getListingById } from '../services/listings'
+import type { IEquipment } from '../types'
 import ImageGallery from '../components/ImageGallery'
 import Badge from '../components/Badge'
 import Button from '../components/Button'
 import Card from '../components/Card'
+import { CardSkeleton } from '../components/SkeletonLoader'
 
 const conditionBadge = {
   'new': 'success' as const,
@@ -29,13 +31,33 @@ export default function ListingDetailsPage() {
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
 
-  const equipment = mockListings.find((l) => l._id === id)
+  const [equipment, setEquipment] = useState<IEquipment | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
-  if (!equipment) {
+  useEffect(() => {
+    if (!id) return
+    setLoading(true)
+    setError('')
+    getListingById(id)
+      .then((res) => setEquipment(res.data ?? null))
+      .catch(() => setError('Failed to load listing'))
+      .finally(() => setLoading(false))
+  }, [id])
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-8">
+        <CardSkeleton />
+      </div>
+    )
+  }
+
+  if (error || !equipment) {
     return (
       <div className="py-20 text-center">
         <h2 className="text-xl font-semibold text-gray-900">Equipment not found</h2>
-        <p className="mt-2 text-gray-500">The listing you're looking for doesn't exist.</p>
+        <p className="mt-2 text-gray-500">{error || "The listing you're looking for doesn't exist."}</p>
         <Link to="/listings">
           <Button variant="outline" className="mt-4">Browse Equipment</Button>
         </Link>
