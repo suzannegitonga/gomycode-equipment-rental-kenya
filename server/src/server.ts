@@ -17,7 +17,11 @@ const app = express()
 const port = Number(process.env.PORT ?? 5001)
 
 app.use(cors({
-  origin: ['https://gomycode-equipment-rental-kenya.vercel.app', 'http://localhost:5173'],
+  origin: [
+    'http://localhost:5173', 
+    'https://gomycode-equipment-rental-kenya.vercel.app', 
+    'https://equiprent-kenya.vercel.app'
+  ],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
